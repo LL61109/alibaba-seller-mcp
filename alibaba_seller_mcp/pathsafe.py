@@ -9,7 +9,7 @@ checked to be inside one of the configured roots.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, WindowsPath
 
 
 class PathNotAllowedError(PermissionError):
@@ -25,6 +25,12 @@ def ensure_allowed(path: str, roots: Iterable[Path], *, for_write: bool = False)
     a clear error is raised rather than an OSError).
     """
     p = Path(path).expanduser()
+    if isinstance(p, WindowsPath):
+        # Reject network paths, drive-relative paths and alternate data streams.
+        if (p.drive.startswith("\\\\") or (p.drive and not p.root)
+                or any(":" in part or part.endswith((" ", ".")) or Path(part).is_reserved()
+                       for part in p.parts[bool(p.anchor):] if part != "..")):
+            raise PathNotAllowedError("请使用 products 下的本地文件路径。")
     resolved = (p.parent.resolve() / p.name) if for_write else p.resolve()
     roots = [Path(r).expanduser().resolve() for r in roots]
     for root in roots:

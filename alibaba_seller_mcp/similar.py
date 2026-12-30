@@ -213,7 +213,7 @@ def select(ctx,source,category,remember):
     if not source:
         if not file.exists():
             raise ValueError("还未选择母款，请先提供已发布商品链接或数字 ID。")
-        ref=json.loads(file.read_text())
+        ref=json.loads(file.read_text(encoding="utf-8"))
         source,category=ref["source"],category or ref["category"]
     token=ctx.auth.get_valid_token()
     pid,cat,old,fields=read_reference(ctx,source,category,token)
@@ -274,7 +274,7 @@ def pictures(root,folder,main,detail):
     def files(base):
         if not base.is_dir():
             return []
-        return sorted(str(p.relative_to(root)) for p in base.iterdir()
+        return sorted(p.relative_to(root).as_posix() for p in base.iterdir()
                       if p.suffix.lower() in IMAGE_EXTS and not p.name.startswith(".") and p.is_file() and not p.is_symlink())
     if folder:
         base=ensure_allowed(folder,[root])
@@ -293,7 +293,7 @@ def pictures(root,folder,main,detail):
         for name in paths:
             p=ensure_allowed(name,[root])
             img=read_image(str(p))
-            rel=str(p.relative_to(root))
+            rel=p.relative_to(root).as_posix()
             hashes[rel]=hashlib.sha256(img.data).hexdigest()
             rels.append(rel)
         result.append(rels)
@@ -444,7 +444,7 @@ def preview(ctx,model,title,folder,parameters,colors,source,category,main,detail
           "manifest":{"category_id":cat,"fields":values,"main_images":main,"detail_images":detail}}
     code=digest(plan)
     path=ctx.config.state_dir/"previews"/(code+".json")
-    if not path.exists() or json.loads(path.read_text())["state"]=="ready":
+    if not path.exists() or json.loads(path.read_text(encoding="utf-8"))["state"]=="ready":
         save(path,{"state":"ready","plan":plan,"at":time.time()})
     return dict(preview_id=code,source_id=pid,source_title=text_value(old["productTitle"]),category_id=cat,
                 model=model,title=title,main_images=main,detail_images=detail,
@@ -454,7 +454,7 @@ def preview(ctx,model,title,folder,parameters,colors,source,category,main,detail
                 custom_attributes=custom,sku_codes=[r["skuOuterId"] for r in values.get("sku",[])],
                 pricing=values.get("ladderPrice"),description=description,
                 excluded=excluded,missing_required=sorted(set(missing)),warnings=warnings,
-                submission_state=json.loads(path.read_text())["state"])
+                submission_state=json.loads(path.read_text(encoding="utf-8"))["state"])
 
 
 def submit(ctx,code):
@@ -463,7 +463,7 @@ def submit(ctx,code):
     path=ctx.config.state_dir/"previews"/(code+".json")
     if not path.is_file():
         raise ValueError("当前店铺没有这个预览，请重新预览。")
-    record=json.loads(path.read_text())
+    record=json.loads(path.read_text(encoding="utf-8"))
     if record["state"]=="done":
         return dict(record["result"],reused=True)
     if record["state"]!="ready":

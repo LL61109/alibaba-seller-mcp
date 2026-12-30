@@ -94,7 +94,21 @@ async def check(root):
     for name,color in [('01','red'),('02','blue')]:
         Image.new('RGB',(800,800),color).save(img/(name+'.png'))
     (img/'product.json').write_text(json.dumps({'category_id':'1','fields':{'productTitle':'Mock'},'main_images':['01.png'],'detail_images':['02.png']}))
-    (img/'outside.png').symlink_to(launch.CURRENT)
+    outside = img / 'outside.png'
+    try:
+        outside.symlink_to(launch.CURRENT)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        # Creating symlinks may require Developer Mode. Still check a real escape.
+        outside = img / '..' / '..' / 'state' / 'current.json'
+    from alibaba_seller_mcp.pathsafe import ensure_allowed, PathNotAllowedError
+    try:
+        ensure_allowed(str(outside), (launch.PRODUCTS,))
+    except PathNotAllowedError:
+        pass
+    else:
+        raise AssertionError('Path outside products accepted')
     async with Client(server.mcp) as c:
         async def call(name,args={},error=False):
             r=await c.call_tool(name,args)
@@ -103,7 +117,7 @@ async def check(root):
             return r.structured_content
         assert (await call('alibaba_auth_status'))['authorized']
         assert len((await call('list_local_images'))['result'])==2
-        await call('read_local_media',{'path':'SKU/outside.png'},True)
+        await call('read_local_media',{'path':str(outside)},True)
         args={'path':'SKU/01.png'}
         assert (await call('read_local_media',args))['width']==800
         assert (await call('product_upload_image',args))['cached']==False
@@ -139,4 +153,8 @@ async def check(root):
         print('MCP mock PASS',sent)
 
 with tempfile.TemporaryDirectory() as tmp, patch.object(requests.Session,'post',fake):
-    asyncio.run(check(Path(tmp).resolve()))
+    previous = Path.cwd()
+    try:
+        asyncio.run(check(Path(tmp).resolve()))
+    finally:
+        os.chdir(previous)

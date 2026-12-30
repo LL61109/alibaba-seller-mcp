@@ -55,4 +55,4 @@ class Config:
 
     def require_alibaba(self) -> None:
         if not self.app_key or not self.app_secret:
-            raise RuntimeError("请在本机运行「授权店铺.command」后重新连接。")
+            raise RuntimeError("请在本机运行「授权店铺」（Windows 用 .bat，Mac 用 .command）后重新连接。")

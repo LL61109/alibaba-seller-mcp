@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 base="$PWD"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
   echo '未找到 uv。请安装 uv 后重试，例如使用 Homebrew 执行 brew install uv。' >&2
   exit 1
@@ -15,7 +15,8 @@ if [ ! -x "$venv/bin/python" ] || ! cmp -s requirements.txt "$venv/ready"; then
   cp requirements.txt "$venv/ready"
 fi
 if [ "${1-}" = "--config" ]; then
-  exec "$venv/bin/python" -I -B "$base/generate_config.py"
+  "$venv/bin/python" -I -B "$base/generate_config.py"
+  exec "$venv/bin/python" -E -s -B "$base/check_clients.py"
 fi
 if [ "${1-}" = "--selftest" ]; then
   exec "$venv/bin/python" -E -s -B "$base/selftest.py"

@@ -13,7 +13,8 @@ tools that touch the filesystem — confines paths to the configured allowlist.
 # string annotations would hide.
 
 import functools
-import fcntl
+import os
+from contextlib import contextmanager
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -97,6 +98,28 @@ class Context:
 ctx = Context()
 
 
+@contextmanager
+def api_lock(path: Path):
+    """Serialize shared account writes across local MCP clients."""
+    with path.open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            except OSError as exc:
+                raise RuntimeError("无法锁定店铺，请检查本机文件权限或等待其他 Agent 完成。") from exc
+            try:
+                yield
+            finally:
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+
 def tool_errors(model: type[Result]) -> Callable:
     """Decorator: turn an anticipated failure into a proper MCP **tool execution
     error** instead of a raw traceback. `model` is the tool's return type.
@@ -117,8 +140,7 @@ def tool_errors(model: type[Result]) -> Callable:
             try:
                 # Multiple local Agent processes share the token and photo cache.
                 if fn.__name__.startswith("product_") and ctx.config.app_key:
-                    with (ctx.config.state_dir / "api.lock").open("a") as lock:
-                        fcntl.flock(lock, fcntl.LOCK_EX)
+                    with api_lock(ctx.config.state_dir / "api.lock"):
                         result = fn(*args, **kwargs)
                 else:
                     result = fn(*args, **kwargs)
@@ -134,7 +156,7 @@ def tool_errors(model: type[Result]) -> Callable:
                 if isinstance(exc, AlibabaAPIError):
                     msg = f"Alibaba API failure: {exc.code} / {exc.sub_code}, request {exc.request_id}"
                 elif isinstance(exc, AlibabaAuthError):
-                    msg = "请先在 Mac 本机运行「授权店铺.command」完成或更新授权。"
+                    msg = "请先在本机运行「授权店铺」（Windows 用 .bat，Mac 用 .command）完成或更新授权。"
                 elif isinstance(exc, AlibabaError):
                     msg = "国际站调用未确认成功。检查网络、应用权限、类目和资料，写入前请核对是否已保存。"
                 return _as_tool_error(model(), type(exc).__name__, msg)
@@ -296,10 +318,15 @@ def list_local_images(folder: str = ".") -> list[str]:
     base = Path(_safe_read(folder))
     if not base.is_dir():
         raise ValueError("需要一个产品文件夹")
-    return sorted(str(p.relative_to(root)) for p in base.rglob("*")
-                  if p.suffix.lower() in IMAGE_EXTS and not p.is_symlink()
-                  and p.is_file() and root in p.resolve().parents
-                  and all(not x.startswith(".") for x in p.relative_to(root).parts))
+    images = []
+    for parent, dirs, files in base.walk(follow_symlinks=False):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and not (parent / d).is_junction()]
+        for name in files:
+            p = parent / name
+            if (p.suffix.lower() in IMAGE_EXTS and not p.is_symlink()
+                    and not name.startswith(".") and p.is_file() and root in p.resolve().parents):
+                images.append(p.relative_to(root).as_posix())
+    return sorted(images)
 
 
 class SimilarResult(Result):

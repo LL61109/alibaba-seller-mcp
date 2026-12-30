@@ -1,4 +1,4 @@
-"""Mac launcher for YoTro/alibaba-seller-mcp. OAuth runs outside the MCP session."""
+"""Desktop launcher for YoTro/alibaba-seller-mcp. OAuth runs outside the MCP session."""
 import getpass
 import json
 import os
@@ -17,13 +17,14 @@ from alibaba_seller_mcp.storage import TokenStore, atomic_write
 
 ROOT = Path(__file__).resolve().parent
 PRODUCTS = ROOT / "products"
-STORE = Path.home() / "Library/Application Support/AlibabaSellerMCP"
+STORE = (Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "AlibabaSellerMCP" if os.name == "nt"
+         else Path.home() / "Library/Application Support/AlibabaSellerMCP")
 CURRENT = STORE / "current.json"
 DEFAULT_REDIRECT = "https://127.0.0.1:8721/callback"
 
 
 def config():
-    data = json.loads(CURRENT.read_text()) if CURRENT.exists() else {}
+    data = json.loads(CURRENT.read_text(encoding="utf-8")) if CURRENT.exists() else {}
     return Config(app_key=data.get("key", ""), app_secret=data.get("secret", ""),
                   redirect_uri=data.get("redirect", ""), state_dir=STORE / data.get("profile", "empty"),
                   allowed_paths=(PRODUCTS,))
@@ -102,7 +103,8 @@ def authorize():
             except OSError:
                 raise ValueError("本机 8721 端口被占用，未打开授权页。请关闭占用该端口的程序后重试。") from None
             print("请在浏览器核对店铺并同意授权。跳回本机时可能提示无法连接。")
-            print("在地址栏按 ⌘L、⌘C，复制以 https://127.0.0.1:8721/callback 开头且含 code 和 state 的完整网址。")
+            keys = "Ctrl+L、Ctrl+C" if os.name == "nt" else "⌘L、⌘C"
+            print(f"在地址栏按 {keys}，复制以 https://127.0.0.1:8721/callback 开头且含 code 和 state 的完整网址。")
             print("只粘贴到当前终端，不要发给任何人。无需安装证书或忽略浏览器安全警告。")
             if not webbrowser.open(url):
                 print(url)
@@ -126,7 +128,7 @@ def authorize():
 
 def serve():
     from alibaba_seller_mcp import server
-    if PRODUCTS.is_symlink():
+    if PRODUCTS.is_symlink() or PRODUCTS.is_junction():
         raise RuntimeError("products must be a real directory")
     PRODUCTS.mkdir(exist_ok=True)
     os.chdir(PRODUCTS)
@@ -135,7 +137,8 @@ def serve():
 
 
 if __name__ == "__main__":
-    os.umask(0o077)
+    if os.name != "nt":
+        os.umask(0o077)
     if sys.argv[1:] == ["--authorize"]:
         try:
             authorize()
