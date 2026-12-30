@@ -1,0 +1,20 @@
+# Media, machine-specific settings and local runtime files
+/products/*
+!/products/.gitkeep
+/agent-config/
+/mcp.json
+/codex.toml
+.env*
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.zip
+.DS_Store
+tokens*.json
+current.json
+reference.json
+photobank_cache.json
+previews/
+*.pem
+*.key
