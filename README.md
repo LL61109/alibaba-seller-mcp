@@ -1,32 +1,47 @@
-# 阿里巴巴国际站上图助手
+# 阿里巴巴国际站上图助手 · v1.1.0
 
-这是 [YoTro/alibaba-seller-mcp 0.3.0](https://github.com/YoTro/alibaba-seller-mcp/tree/187ed1248bd3461627293fe212e430e27bb53665) 的 Mac 单店精简版，沿用原项目 MIT 许可。面向 Alibaba.com 国际站卖家。支持本机 stdio MCP，图片通过开放平台上传。日常操作无需控制鼠标键盘，也不需要 Anthropic API Key。
+Windows x64 和 macOS 本地 MCP 服务，面向单店卖家。通过 Alibaba.com 开放平台读取母款、上传图片、按新规格生成商品草稿。无需 Agent 操作浏览器填表。基于 [YoTro/alibaba-seller-mcp 0.3.0](https://github.com/YoTro/alibaba-seller-mcp/tree/187ed1248bd3461627293fe212e430e27bb53665) 改编，保留 MIT 许可。
 
-**上传图片只会写入图片银行。** 如要关联新商品，可以另建商品草稿。此版本禁用了真实发布、覆盖在售商品和通用 API 调用，也没有接入浏览器自动化。重复提交同一份已成功的类似款预览，会返回已有草稿编号。
+**仅上传图片时，文件进入图片银行。** 生成类似款草稿会将新图片关联到新草稿。已禁用正式发布、覆盖在售商品和通用 API 调用。请核对商品草稿后再自行发布。
 
-## 下载和接入其他 Agent
+## 安装与自检
 
-同一台 Mac、同一系统用户可以复用现有目录和店铺授权。每个客户端分别注册一次。仓库和 ZIP 均不含任何店铺凭据。仅支持本地标准输入输出（stdio），要求客户端能启动本机进程。GitHub 地址用于下载，不能填进只接受远程 MCP URL 的输入框。
+下载对应系统的 ZIP，完整解压到长期使用的本地文件夹。每台电脑只需安装一份。请在可信电脑上使用，勿将已放入商品资料的目录转发给他人。
 
-1. 登录有访问权限的 GitHub 账号，到 [Releases](https://github.com/LL61109/alibaba-seller-mcp/releases/latest) 下载 `alibaba-seller-mcp-mac.zip`，解压至长期使用的目录。也可以在终端执行 `gh repo clone LL61109/alibaba-seller-mcp`。
-2. 新 Mac 先安装 [uv](https://docs.astral.sh/uv/getting-started/installation/)，有 Homebrew 时可执行 `brew install uv`。在解压目录运行 `/bin/sh start.sh --selftest`，确认输出 `MCP mock PASS`。首次会安装 Python 3.12 和固定版本依赖。
-3. 双击 **生成接入配置.command**，或在项目目录运行 `/bin/sh start.sh --config`。打开生成的 `agent-config` 文件夹，根据下表操作。移动目录后要重新生成并更新客户端里的启动路径。
-4. 新电脑首次使用请按下节授权。重新连接客户端后先说“调用 alibaba_auth_status 确认店铺，再用 product_list 列出前 5 款。只读，不上传，不创建草稿”。
+| 系统 | 第一次安装 | 授权店铺 | 移动文件夹后重新生成配置 |
+| --- | --- | --- | --- |
+| Windows 10/11 x64 | 一键安装.bat | 授权店铺.bat | 生成接入配置.bat |
+| macOS | 一键安装.command | 授权店铺.command | 生成接入配置.command |
 
-| 客户端 | 接入方式 |
+1. 双击对应的安装文件。Windows 如缺少 uv 会调用 WinGet，macOS 如缺少 uv 且已有 Homebrew 会调用 brew。没有相应包管理器时，请先[安装 uv](https://docs.astral.sh/uv/getting-started/installation/)，然后重开安装程序。安装需要联网，会准备 Python 3.12 和依赖。Windows 版原生运行，不需要 WSL。
+2. 看到 `MCP mock PASS` 和 `MCP stdio PASS (12 tools)` 后再接入。前者模拟授权、上传与草稿，后者检查配置和服务握手，均不调用店铺 API。若失败，先保留报错并检查网络、目录权限和 uv。Mac 也可在项目目录执行 `/bin/sh start.sh --selftest && /bin/sh start.sh --config`，Windows 在命令提示符中执行 `start.bat --install`。
+3. 新电脑首次使用时双击授权文件，步骤见下节。同一台电脑的同一系统用户可以复用有效授权。请勿把旧电脑的凭据目录复制到新电脑。安装、授权和生成配置彼此独立。
+4. 现在打开 `agent-config`。以下任选一个或多个客户端，在每个客户端单独添加一次。仅向你信任的本地客户端开放，模型服务可能会处理工具返回的店铺信息。配置都不含店铺密钥。不要把密钥发给 Agent。
+5. 在接入的 Agent 新会话里测试「只调用 alibaba-seller 的 alibaba_auth_status 核对店铺，再调用 product_list 查看前 5 款。如果工具不可用就停止，不上传图片、不创建草稿、不操作电脑。」出现实际工具调用记录后核对店铺与商品。
+
+## 三个客户端如何连接
+
+选择 **本地 stdio**。命令框只填可执行文件，参数按顺序逐项填写，含空格的路径仍是一项。单行输入框可用 txt 中的完整启动命令。工作目录和环境变量可留空。每次移动程序目录后重新生成配置并更新已登记路径。多个客户端共用授权，请避免同时提交同一新品。
+
+| 客户端 | 具体操作 |
 | --- | --- |
-| Codex | 双击「接入Codex.command」，或合并生成的 `codex.toml` 到 `~/.codex/config.toml` |
-| [Claude Code](https://code.claude.com/docs/en/mcp) | 在终端运行 `claude-code.txt` 里的命令，用 `claude mcp get alibaba-seller` 查看 |
-| Claude Desktop | 将 `claude_desktop_config.json` 中的 alibaba-seller 条目合并进客户端同名配置 |
-| Cursor 等使用 mcpServers 的客户端 | 将 `mcp.json` 中的 alibaba-seller 条目合并到 MCP 配置 |
-| VS Code | 将 `vscode-mcp.json` 的 servers 条目合并到工作区 `.vscode/mcp.json` |
+| [Accio Work](https://zh.accio.com/wow/doc-changelog.html) | 在支持自定义 MCP 的桌面版本中，打开设置里的 MCP，添加自定义服务器，选 Stdio (Local)。照 `accio-work.txt` 填。若有 mcpServers JSON 导入入口，可用 `accio-work.json`。 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-manager/README.zh.md) | 在桌面端 Settings 的 MCP 服务器管理中新增 stdio，按 `deepseek-harness.txt` 填写并启用。若手动编辑管理器的 config.servers，可参考 `deepseek-harness.json`，合并其中的 alibaba-seller 条目。该文件仅适用于管理器的 servers 格式。 |
+| [WorkBuddy](https://open.workbuddy.cn/docs/connector) | 在支持自定义连接器的桌面端，打开连接器或 MCP，新增本地 MCP。按 `workbuddy.json` 合并 mcpServers 下的条目。有独立命令和参数框时也可照 `accio-work.txt` 填。添加后为当前任务启用。 |
+| [DeepSeek 模型 + Cherry Studio](https://github.com/deepseek-ai/awesome-deepseek-agent/blob/main/docs/cherry_studio.zh-CN.md) | 在 Cherry Studio 的模型服务中配置 DeepSeek API Key，选择支持工具调用的模型，再到设置 → MCP 添加 `cherry-studio.json`，在会话里启用服务。模型 API 可能单独计费。 |
 
-保留其他已有的 MCP 服务。生成器只创建示例文件，不会替你改其他应用。配置文件内有本机绝对路径，无需分享。接入的 Agent 可以用本机现有授权读取商品、上传图片和创建草稿，仅接入可信客户端。
+客户端菜单会因版本、账号和组织策略而异。如果界面只有 HTTP/SSE 地址、禁用本地进程或只能选内置工具，请换到支持自定义 stdio 的桌面端。GitHub 下载链接不能充当 MCP 服务器地址。DeepSeek 普通聊天网页和手机 App 不在此接入范围。
+
+### 其他 Agent
+
+- Cursor 等支持 mcpServers 的客户端用 `mcp.json`。Claude Desktop 用 `claude_desktop_config.json`。VS Code 取 `vscode-mcp.json` 的 servers 条目合并到 .vscode/mcp.json。
+- Codex 用 `codex.toml` 合并到用户 config.toml。Mac 也可双击「接入Codex.command」。[Claude Code](https://code.claude.com/docs/en/mcp) 用户执行 `claude-code.txt` 中的命令，Windows 使用 PowerShell。
+- 生成器只写示例文件，不修改客户端设置。请保留已有配置，避免注册两次。重新连接或重启客户端后再检查工具列表。若本机路径改变，重新生成配置即可。
 
 ## 店铺授权
 
 1. 进入 [Alibaba.com 开放平台](https://open.alibaba.com/app/index.htm)，在应用控制台确认已有应用的 App Key、App Secret、登记回调 URL 和 [图片银行上传权限](https://developer.alibaba.com/docs/api.htm?apiId=24463)（方法名 `alibaba.icbu.photobank.upload`）。普通卖家登录不能代替应用授权。若没有对应权限，需要在平台申请，能否开通取决于应用资格。
-2. 双击 **授权店铺.command**。在本机终端输入 App Key 和 App Secret，密钥不回显。控制台保存的地址为 `https://127.0.0.1:8721/callback` 时，回调 URL 直接按回车。浏览器里确认店铺并授权，跳转到本机后可能显示无法连接。在地址栏按 ⌘L、⌘C，复制带 code 和 state 的完整回调网址，仅粘贴到该终端并按回车。无需安装证书。若地址栏没有 code 或 state，请检查授权结果和已登记的回调地址。程序为本机 HTTPS 回调预留端口，手动复制一次即可。如控制台确实登记了 `http://127.0.0.1:8721/callback`，请输入该 HTTP 地址，脚本会自动接收。请勿分享密钥、回调网址或令牌。
+2. 双击 **授权店铺.bat** 或 **授权店铺.command**。在本机终端输入 App Key 和 App Secret，密钥不回显。控制台保存的地址为 `https://127.0.0.1:8721/callback` 时，回调 URL 直接按回车。浏览器里确认店铺并授权，跳转到本机后可能显示无法连接。在地址栏按 Ctrl+L、Ctrl+C（Mac 用 ⌘L、⌘C），复制带 code 和 state 的完整回调网址，仅粘贴到该终端并按回车。无需安装证书。若地址栏没有 code 或 state，请检查授权结果和已登记的回调地址。程序为本机 HTTPS 回调预留端口，手动复制一次即可。如控制台确实登记了 `http://127.0.0.1:8721/callback`，请输入该 HTTP 地址，脚本会自动接收。请勿分享密钥、回调网址或令牌。
 3. 将图片放进 products 下的 SKU 文件夹。可用 01.jpg、02.jpg 等补零编号。每次先确认 alibaba_auth_status 的账户，再执行写操作。
 
 ## 眼镜上新 · 发布类似产品
@@ -88,7 +103,7 @@ list_local_images 递归列出图片，read_local_media 检查文件。product_u
 
 ## 本机运行与权限
 
-- 安装 uv 后在本目录运行 `/bin/sh start.sh --selftest`，首次会安装 Python 3.12 及 requirements.txt 固定版本依赖。自检使用临时图片、虚拟账号和模拟 HTTP 响应，看到 MCP mock PASS 表示本地流程通过。它不能验证真实店铺权限。
+- 在本目录运行 Windows 的 `start.bat --selftest` 或 Mac 的 `/bin/sh start.sh --selftest`，首次会安装 Python 3.12 及 requirements.txt 固定版本依赖。自检使用临时图片、虚拟账号和模拟 HTTP 响应，看到 MCP mock PASS 表示本地流程通过。它不能验证真实店铺权限。
 - 本版沿用上游的 open-api.alibaba.com 网关，图片走 /sync，授权换令牌及商品接口走 /rest。公开的旧版 TOP 接口页展示的是另一套网关和签名配置。仅持旧平台应用的用户需先核对是否支持这些端点。
-- MCP 只允许从 products 读取商品素材。接入该服务的 Agent 可在授权店铺上传图片和创建草稿，请仅连接可信客户端。凭据及令牌保存在 ~/Library/Application Support/AlibabaSellerMCP 的本地明文文件中，权限限当前用户。重新授权会使用独立缓存，旧授权目录仍保留。切换店铺前关闭所有连接，完成授权后再重启。
+- MCP 只允许从 products 读取商品素材。接入该服务的 Agent 可在授权店铺上传图片和创建草稿，请仅连接可信客户端。凭据及令牌以明文保存在当前用户的本地文件夹，Windows 为 `%LOCALAPPDATA%\AlibabaSellerMCP`，Mac 为 `~/Library/Application Support/AlibabaSellerMCP`。请保护系统账号和文件权限。重新授权会使用独立缓存，旧授权目录仍保留。切换店铺前关闭所有连接，完成授权后再重启。
 - 如需停用，执行 `codex mcp remove alibaba-seller` 并移除其他客户端对应配置。在平台撤销授权后，可自行清理上述本机凭据目录。请勿分享个人凭据目录或打包真实商品资料。
