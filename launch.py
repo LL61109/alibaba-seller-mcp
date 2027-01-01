@@ -89,6 +89,7 @@ def authorize(reuse=False):
             raise ValueError("未找到可核对的店铺，请运行「授权店铺」。")
         key, secret = cfg.app_key, cfg.app_secret
         redirect = input(f"控制台当前回调 URL（回车沿用 {cfg.redirect_uri}）> ").strip() or cfg.redirect_uri
+        cfg = Config(app_key=key, app_secret=secret, redirect_uri=redirect, state_dir=cfg.state_dir)
         print("复用本机应用信息。请在新打开的页面确认原店铺", expected, "，勿使用旧回调。")
     else:
         print("国际站单店授权。授权成功会切换本机当前店铺。")
