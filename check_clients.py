@@ -58,9 +58,9 @@ async def probe(cmd, args):
     async with Client(StdioServerParameters(command=cmd, args=args, env={k: os.environ[k] for k in ("LOCALAPPDATA", "APPDATA", "USERPROFILE", "HOME", "PATH") if k in os.environ})) as client:
         result = await client.list_tools()
         tools = {t.name for t in getattr(result, "tools", result)}
-        assert len(tools) == 12 and {"alibaba_auth_status", "product_list", "product_upload_image",
+        assert len(tools) == 14 and {"alibaba_auth_status", "product_list", "product_upload_image",
                                    "product_preview_similar", "product_create_similar_draft"} <= tools
-        print("MCP stdio PASS (12 tools) | 配置检查通过，未调用店铺接口。")
+        print("MCP stdio PASS (14 tools) | 配置检查通过，未调用店铺接口。")
 
 
 if __name__ == "__main__":

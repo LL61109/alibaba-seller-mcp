@@ -78,19 +78,30 @@ def receive_callback(target, nonce, url):
         return listener.captured
 
 
-def authorize():
-    print("国际站单店授权。请在本机输入，密钥和回调地址不会回显。")
-    print("授权成功会切换本机当前店铺。请先关闭已连接的 MCP 会话。")
-    key = input("App Key > ").strip()
-    secret = getpass.getpass("App Secret > ").strip()
-    redirect = input(f"回调 URL（回车默认 {DEFAULT_REDIRECT}）> ").strip() or DEFAULT_REDIRECT
+def authorize(reuse=False):
+    expected = None
+    print("请先关闭已连接的 MCP 会话。")
+    if reuse:
+        cfg = config()
+        previous = TokenStore(cfg.token_store_path).get()
+        expected = (previous or {}).get("account_key")
+        if not expected or expected == "default" or not cfg.app_key or not cfg.app_secret:
+            raise ValueError("未找到可核对的店铺，请运行「授权店铺」。")
+        key, secret = cfg.app_key, cfg.app_secret
+        redirect = input(f"控制台当前回调 URL（回车沿用 {cfg.redirect_uri}）> ").strip() or cfg.redirect_uri
+        print("复用本机应用信息。请在新打开的页面确认原店铺", expected, "，勿使用旧回调。")
+    else:
+        print("国际站单店授权。授权成功会切换本机当前店铺。")
+        key = input("App Key > ").strip()
+        secret = getpass.getpass("App Secret > ").strip()
+        redirect = input(f"回调 URL（回车默认 {DEFAULT_REDIRECT}）> ").strip() or DEFAULT_REDIRECT
+        profile = secrets.token_hex(12)
+        cfg = Config(app_key=key, app_secret=secret, redirect_uri=redirect, state_dir=STORE / profile)
     target = urlsplit(redirect)
     if not key or not secret or not target.hostname or target.fragment or target.username:
         raise ValueError("请检查应用信息和回调地址。")
     if target.scheme != "https" and not (target.scheme == "http" and target.hostname in ("127.0.0.1","localhost")):
         raise ValueError("请使用 HTTPS 或本机回调地址。")
-    profile = secrets.token_hex(12)
-    cfg = Config(app_key=key, app_secret=secret, redirect_uri=redirect, state_dir=STORE / profile)
     auth = SellerAuth(cfg, AlibabaClient(cfg), TokenStore(cfg.token_store_path))
     nonce = secrets.token_urlsafe(32)
     url = auth.build_authorize_url(state=nonce)
@@ -121,9 +132,22 @@ def authorize():
         raise ValueError("回调地址与登记信息不一致。")
     if query.get("state") != [nonce] or len(query.get("code", [])) != 1:
         raise ValueError("回调缺少有效 code 或 state，请重新授权。")
-    token = auth.exchange_code(query["code"][0])
-    atomic_write(CURRENT, json.dumps(dict(key=key, secret=secret, redirect=redirect, profile=profile)))
+    token = auth.exchange_code(query["code"][0], expected_account=expected)
+    if reuse:
+        current = json.loads(CURRENT.read_text(encoding="utf-8"))
+        current["redirect"] = redirect
+        atomic_write(CURRENT, json.dumps(current, ensure_ascii=False))
+    else:
+        atomic_write(CURRENT, json.dumps(dict(key=key, secret=secret, redirect=redirect, profile=profile)))
     print("授权成功，当前账户为", token["account_key"], "。请重新连接 MCP。")
+    for field, label in [("expires_in", "访问令牌有效期"), ("refresh_expires_in", "刷新令牌有效期")]:
+        value = str(token["raw"].get(field, ""))
+        if value.isdecimal() and len(value) <= 12:
+            days, rest = divmod(int(value), 86400)
+            hours, rest = divmod(rest, 3600)
+            print(f"{label}  {days} 天 {hours} 小时 {rest // 60} 分 {rest % 60} 秒")
+        else:
+            print(label, "平台未明确返回时长")
 
 
 def serve():
@@ -139,11 +163,13 @@ def serve():
 if __name__ == "__main__":
     if os.name != "nt":
         os.umask(0o077)
-    if sys.argv[1:] == ["--authorize"]:
+    if sys.argv[1:] in (["--authorize"], ["--reauthorize"]):
         try:
-            authorize()
+            authorize(reuse=sys.argv[1] == "--reauthorize")
         except AlibabaAPIError as exc:
-            sys.exit(f"授权失败，请核查应用资格、密钥及回调。错误码 {exc.code} / {exc.sub_code}")
+            if exc.code == "IncompleteSignature":
+                print("换取令牌时签名校验未通过。本地旧授权未覆盖。请在开放平台 API 访问日志核对 /auth/token/create。")
+            sys.exit(f"授权失败。错误码 {exc.code}，请求编号 {exc.request_id or '未返回'}")
         except (ValueError, KeyboardInterrupt, EOFError) as exc:
             sys.exit(str(exc) or "已取消")
         except Exception:
@@ -151,4 +177,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 1:
         serve()
     else:
-        sys.exit("Usage: launch.py [--authorize]")
+        sys.exit("Usage: launch.py [--authorize | --reauthorize]")

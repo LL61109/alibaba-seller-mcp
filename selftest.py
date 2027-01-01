@@ -150,6 +150,18 @@ async def check(root):
         assert (await call("product_create_similar_draft",arg))["data"]["draft_id"]=="888"
         assert (await call("product_create_similar_draft",arg))["data"]["reused"]
         assert sent.count("alibaba.icbu.product.schema.add.draft")==2
+        batch_items=[
+            dict(model="E503",title="E503 New Glasses",folder="SKU",colors=["Black"],parameters={"镜框材质":"TR90"}),
+            dict(model="E504",title="E504 New Glasses",folder="SKU",colors=["Gold"],parameters={"镜框材质":"TR90"})]
+        bad=(await call("product_preview_batch",{"items":batch_items+[dict(batch_items[0],model="E503")]}))["data"]
+        assert not bad["ready"] and bad["errors"] and "batch_id" not in bad
+        bat=(await call("product_preview_batch",{"items":batch_items}))["data"]
+        assert bat["ready"] and len(bat["previews"])==2
+        first=(await call("product_create_batch_drafts",{"batch_id":bat["batch_id"]}))["data"]
+        assert first["completed"]==2 and not first["stopped"]
+        second=(await call("product_create_batch_drafts",{"batch_id":bat["batch_id"]}))["data"]
+        assert second["completed"]==2 and all(r["reused"] for r in second["results"])
+        assert sent.count("alibaba.icbu.product.schema.add.draft")==4
         print('MCP mock PASS',sent)
 
 with tempfile.TemporaryDirectory() as tmp, patch.object(requests.Session,'post',fake):

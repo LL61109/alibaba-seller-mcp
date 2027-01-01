@@ -9,6 +9,7 @@ if not exist "%PY%" goto missing
 if /i "%~1"=="--config" goto config
 if /i "%~1"=="--selftest" goto test
 if /i "%~1"=="--authorize" goto auth
+if /i "%~1"=="--reauthorize" goto reauth
 if not "%~1"=="" exit /b 2
 "%PY%" -E -s -B -X utf8 "%~dp0launch.py"
 exit /b %errorlevel%
@@ -36,6 +37,9 @@ exit /b %errorlevel%
 exit /b %errorlevel%
 :auth
 "%PY%" -E -s -B -X utf8 "%~dp0launch.py" --authorize
+exit /b %errorlevel%
+:reauth
+"%PY%" -E -s -B -X utf8 "%~dp0launch.py" --reauthorize
 exit /b %errorlevel%
 :needuv
 echo Install uv from https://docs.astral.sh/uv/getting-started/installation/ and reopen the installer.

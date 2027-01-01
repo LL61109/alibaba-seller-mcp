@@ -62,10 +62,12 @@ class SellerAuth:
         return code
 
     # ── step 2: exchange code ─────────────────────────────────────────────
-    def exchange_code(self, code: str) -> dict[str, Any]:
+    def exchange_code(self, code: str, *, expected_account: str | None = None) -> dict[str, Any]:
         # Per docs, /auth/token/create takes only `code` (a system API; no token).
         body = self.client.call(TOKEN_CREATE_METHOD, {"code": code})
         token = self._normalize_token(body)
+        if expected_account and token["account_key"] != expected_account:
+            raise ValueError("授权返回的店铺与原店铺不一致。本机旧授权未覆盖。")
         self.store.save(token["account_key"], token)
         return token
 

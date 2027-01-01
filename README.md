@@ -38,6 +38,14 @@ Windows x64 和 macOS 本地 MCP 服务，面向单店卖家。通过 Alibaba.co
 - Codex 用 `codex.toml` 合并到用户 config.toml。Mac 也可双击「接入Codex.command」。[Claude Code](https://code.claude.com/docs/en/mcp) 用户执行 `claude-code.txt` 中的命令，Windows 使用 PowerShell。
 - 生成器只写示例文件，不修改客户端设置。请保留已有配置，避免注册两次。重新连接或重启客户端后再检查工具列表。若本机路径改变，重新生成配置即可。
 
+## 批量生成草稿
+
+把每款新眼镜的图片放在 `products` 下独立的型号文件夹，例如 `products/E503/main/01.jpg`。可让 Agent 先用 `product_reference` 选定母款，再调用 `product_preview_batch`，一次传入 1 至 20 款。每款填写 `model`、英文 `title`、`folder`，并按需填写 `parameters`、`colors`、`source`、`main_images`、`detail_images`、`price_tiers`、`omit`、`description`。这些字段与单款预览一致。
+
+预览返回每款属性、图片、缺失项和警告。只有 `ready=true` 才会给出 `batch_id`。核对全部预览后，用 `product_create_batch_drafts(batch_id)` 顺序创建新草稿。每款上传新图到图片银行并关联草稿，原商品不变。发生错误或结果不确定时批次停下，先核对店铺草稿箱和图片银行，再用同一批次编号继续。已确认成功的款式会复用原草稿编号。工具不会正式发布商品，运营人员需要逐款审核草稿后自行发布。
+
+回调地址变更时，Mac 双击 `重新授权.command`，Windows 双击 `重新授权.bat`。在本机终端填入控制台当前登记的完整 HTTPS 回调地址。本入口复用当前系统用户保存的应用密钥并核对原店铺，成功后更新本机保存的回调地址。请仅将带 code 的跳转网址粘贴到该终端。
+
 ## 店铺授权
 
 1. 进入 [Alibaba.com 开放平台](https://open.alibaba.com/app/index.htm)，在应用控制台确认已有应用的 App Key、App Secret、登记回调 URL 和 [图片银行上传权限](https://developer.alibaba.com/docs/api.htm?apiId=24463)（方法名 `alibaba.icbu.photobank.upload`）。普通卖家登录不能代替应用授权。若没有对应权限，需要在平台申请，能否开通取决于应用资格。
